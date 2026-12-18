@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RUSTED FRIEND // LINKS</title>
-<meta name="description" content="I am Isaac, Maker of things. All my links in one place.">
+<meta name="description" content="I am Isaac, Maker of things. Help me get my robot Betl into CES 2027. All my links in one place.">
 <meta property="og:title" content="RUSTED FRIEND // LINKS">
-<meta property="og:description" content="I am Isaac, Maker of things. All my links in one place.">
+<meta property="og:description" content="I am Isaac, Maker of things. Help me get my robot Betl into CES 2027. All my links in one place.">
 <meta name="theme-color" content="#0A0704">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230A0704'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23FFB000' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23FFB000'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -110,6 +110,26 @@ a.lnk:active{background:rgba(255,176,0,.2)}
 /* reflection slowly swells and fades, like ambient light shifting */
 .refl{animation:breathe 9s ease-in-out infinite}
 @keyframes breathe{0%,100%{opacity:1}50%{opacity:.6}}
+
+/* ---- CES mission tracker ---- */
+.mission{margin-bottom:30px}
+.mission .ptitle{flex-wrap:wrap;gap:4px 12px}
+.mission .lead{font-size:13px;letter-spacing:.08em;font-weight:500;color:var(--amber-mid);margin:-4px 0 14px}
+.bar{display:block;color:inherit;text-decoration:none;padding:10px 12px 8px;margin-bottom:10px;
+  border:2px solid var(--amber-dim);background:rgba(10,7,4,.55);transition:background .12s,border-color .12s}
+.bar:hover,.bar:focus-visible{background:var(--amber-ghost);border-color:var(--amber);outline:none}
+.bar .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;letter-spacing:.1em}
+.bar .num{color:var(--amber-hi);white-space:nowrap}
+.bar .num small{color:var(--amber-mid);font-size:12px;font-weight:500}
+.meter{height:16px;margin:8px 0 6px;border:2px solid var(--amber-dim);padding:2px;position:relative}
+.meter i{display:block;height:100%;width:0;min-width:3px;
+  background:repeating-linear-gradient(90deg,var(--amber) 0 7px,transparent 7px 10px);
+  box-shadow:0 0 8px rgba(255,176,0,.5);transition:width 1.2s ease-out}
+.bar .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  font-size:11px;letter-spacing:.1em;font-weight:500;color:var(--amber-mid)}
+.spark{width:110px;height:22px;flex:none}
+.spark polyline{fill:none;stroke:var(--amber);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.mission .stamp{font-size:11px;letter-spacing:.1em;font-weight:500;text-align:right}
 /* QR popup */
 dialog{margin:auto;max-width:min(380px,90vw);padding:16px;background:var(--bg);color:var(--amber);
   border:3px solid var(--amber);box-shadow:0 0 24px rgba(255,176,0,.25);font:inherit}
@@ -154,6 +174,13 @@ dialog p{font-size:11px;letter-spacing:.08em;margin-top:10px;text-align:center;f
     <p id="tagline" class="cursor">I AM ISAAC, MAKER OF THINGS.</p>
   </div>
 
+  <section class="mission" id="mission" hidden>
+    <div class="ptitle"><span>MISSION // GET BETL INTO CES 2027</span><span class="mut" id="ms-pct"></span></div>
+    <p class="lead">CES GIVES CREATORS A MEDIA PASS AT 25K INSTAGRAM FOLLOWERS OR 40K YOUTUBE VIEWS A MONTH. FOLLOW, WATCH, SHARE: EVERY ONE MOVES THE BAR.</p>
+    <div id="bars"></div>
+    <p class="mut stamp" id="ms-stamp"></p>
+  </section>
+
   <div class="ptitle"><span>CHANNELS</span><span class="mut" id="count">00</span></div>
   <ul id="links"></ul>
 </main>
@@ -185,6 +212,9 @@ const LINKS = [
  
   { label:"YOUTUBE",   handle:"@rustedfriend",         url:"https://www.youtube.com/@rustedfriend" },
   
+  // PATREON: fill in the page URL, then remove the // to show it.
+  // { label:"PATREON",   handle:"rustedfriend",          url:"https://www.patreon.com/<your page>" },
+
   { label:"GITHUB",    handle:"@RFisaac",              url:"https://github.com/RFisaac" },
   
   { label:"REDNOTE",   handle:"小红书",                 url:"https://www.xiaohongshu.com/user/profile/6ae6626d000000001a00c400" },
@@ -237,6 +267,53 @@ setInterval(()=>{
   const p=n=>String(n).padStart(2,"0");
   document.getElementById("upt").textContent=`${p(Math.floor(s/3600))}:${p(Math.floor(s/60)%60)}:${p(s%60)}`;
 },1000);
+
+
+/* ======================= CES MISSION TRACKER =======================
+   Numbers come from data/stats.json, refreshed by the GitHub Action in
+   .github/workflows/stats.yml (or edited by hand). */
+const TRACKS=[
+  {key:"instagram", label:"INSTAGRAM", unit:"FOLLOWERS", url:"https://www.instagram.com/rustedfriend/",
+   cta:"FOLLOW", val:d=>d.instagram.followers, goal:d=>d.goal.instagram_followers,
+   hist:d=>d.instagram.history.map(h=>h.followers)},
+  {key:"youtube", label:"YOUTUBE", unit:"VIEWS / 30 DAYS", url:"https://www.youtube.com/@rustedfriend",
+   cta:"WATCH", val:d=>d.youtube.views_30d, goal:d=>d.goal.youtube_views_30d,
+   hist:d=>d.youtube.history.map(h=>h.views_30d)},
+];
+const fmt=n=>Number(n).toLocaleString("en-US");
+function spark(vals){
+  const s=el("svg",{class:"spark",viewBox:"0 0 100 20",preserveAspectRatio:"none","aria-hidden":"true"});
+  if(vals.length<2) return s;
+  const lo=Math.min(...vals), hi=Math.max(...vals), span=hi-lo||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*100).toFixed(1)},${(18-(v-lo)/span*16).toFixed(1)}`).join(" ");
+  s.appendChild(el("polyline",{points:pts}));
+  return s;
+}
+fetch("data/stats.json",{cache:"no-cache"}).then(r=>r.json()).then(d=>{
+  const wrap=document.getElementById("bars");
+  let best=0;
+  TRACKS.forEach(t=>{
+    const v=t.val(d), g=t.goal(d), pct=Math.min(100,v/g*100); best=Math.max(best,pct);
+    const a=document.createElement("a");
+    a.className="bar"; a.href=t.url; a.target="_blank"; a.rel="noopener me";
+    a.innerHTML=`<div class="row"><span class="k"></span><span class="num"></span></div>
+      <div class="meter" role="progressbar" aria-valuemin="0"><i></i></div>
+      <div class="foot"><span class="cta"></span></div>`;
+    a.querySelector(".k").textContent=`› ${t.label}`;
+    a.querySelector(".num").innerHTML=`${fmt(v)} <small>/ ${fmt(g)} ${t.unit}</small>`;
+    const m=a.querySelector(".meter"); m.setAttribute("aria-valuemax",g); m.setAttribute("aria-valuenow",v);
+    m.setAttribute("aria-label",`${t.label} ${fmt(v)} of ${fmt(g)} ${t.unit.toLowerCase()}`);
+    a.querySelector(".cta").textContent=`${pct.toFixed(1)}% // ${t.cta} »`;
+    a.querySelector(".foot").appendChild(spark(t.hist(d)));
+    wrap.appendChild(a);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{a.querySelector(".meter i").style.width=`${pct}%`;}));
+  });
+  document.getElementById("ms-pct").textContent=`${best.toFixed(1)}%`;
+  const u=new Date(d.updated);
+  document.getElementById("ms-stamp").textContent=
+    `UPDATED ${u.toLocaleDateString("en-US",{month:"short",day:"numeric"}).toUpperCase()} ${u.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`;
+  document.getElementById("mission").hidden=false;
+}).catch(()=>{});
 
 /* ======================= WIREFRAME BEETLE ======================= */
 const NS="http://www.w3.org/2000/svg";
