@@ -5,8 +5,9 @@ Run daily by .github/workflows/stats.yml. Standard library only.
 
   YT_API_KEY  YouTube Data API v3 key (Google Cloud console). Optional.
   YT_HANDLE   channel handle, default "rustedfriend".
-  IG_TOKEN    Instagram API (Instagram Login) long-lived access token
-              for the Creator/Business account. Optional; lasts 60 days.
+  IG_TOKEN    Instagram access token for the Creator/Business account.
+              Optional. Either an Instagram Login token (IG...) or a
+              Meta app token from Unified Login (EAA...).
 
 A platform whose secret is missing (or whose call fails) keeps the
 number already in stats.json, so you can still edit it by hand.
@@ -89,16 +90,27 @@ def update_instagram(ig, today):
         upsert(ig.setdefault("history", []), today, {"followers": ig["followers"]})
         return False
     if token.startswith("EAA"):
-        # Token from Facebook Login: reach the IG account through its Page.
-        q = urllib.parse.urlencode({
-            "fields": "instagram_business_account{username,followers_count}",
-            "access_token": token})
-        pages = get_json(f"https://graph.facebook.com/v21.0/me/accounts?{q}", token)
-        accts = [p["instagram_business_account"] for p in pages.get("data", [])
-                 if "instagram_business_account" in p]
-        if not accts:
-            raise RuntimeError("no Instagram account linked to this token's Facebook Pages")
-        followers = accts[0]["followers_count"]
+        # Meta-app token (Unified Login, or Facebook Login via a Page).
+        fb = "https://graph.facebook.com/v26.0"
+        followers = None
+        try:
+            q = urllib.parse.urlencode({"fields": "id,username", "access_token": token})
+            accts = get_json(f"{fb}/me/assigned_instagram_accounts?{q}", token).get("data", [])
+            if accts:
+                q = urllib.parse.urlencode({"fields": "followers_count", "access_token": token})
+                followers = get_json(f"{fb}/{accts[0]['id']}?{q}", token)["followers_count"]
+        except RuntimeError as e:
+            print(f"Instagram: unified lookup failed ({e}), trying Pages", file=sys.stderr)
+        if followers is None:
+            q = urllib.parse.urlencode({
+                "fields": "instagram_business_account{username,followers_count}",
+                "access_token": token})
+            pages = get_json(f"{fb}/me/accounts?{q}", token)
+            linked = [p["instagram_business_account"] for p in pages.get("data", [])
+                      if "instagram_business_account" in p]
+            if not linked:
+                raise RuntimeError("token reaches no Instagram account (unified or via a Page)")
+            followers = linked[0]["followers_count"]
     else:
         q = urllib.parse.urlencode({"fields": "followers_count", "access_token": token})
         followers = get_json(f"https://graph.instagram.com/me?{q}", token)["followers_count"]
