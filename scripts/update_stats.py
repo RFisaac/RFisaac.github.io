@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -27,9 +28,16 @@ PATH = os.path.join(os.path.dirname(__file__), "..", "data", "stats.json")
 KEEP_DAYS = 120
 
 
-def get_json(url):
-    with urllib.request.urlopen(url, timeout=30) as r:
-        return json.load(r)
+def get_json(url, secret=None):
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        # Surface the API's own error text (never the secret) in the log.
+        body = e.read().decode("utf-8", "replace")[:500]
+        if secret:
+            body = body.replace(secret, "***")
+        raise RuntimeError(f"HTTP {e.code}: {body}") from None
 
 
 def upsert(history, day, entry):
@@ -47,7 +55,7 @@ def update_youtube(yt, today):
         return False
     handle = os.environ.get("YT_HANDLE", "rustedfriend")
     q = urllib.parse.urlencode({"part": "statistics", "forHandle": handle, "key": key})
-    data = get_json(f"https://www.googleapis.com/youtube/v3/channels?{q}")
+    data = get_json(f"https://www.googleapis.com/youtube/v3/channels?{q}", key)
     items = data.get("items") or []
     if not items:
         print(f"YouTube: no channel found for @{handle}", file=sys.stderr)
@@ -80,9 +88,21 @@ def update_instagram(ig, today):
         print("Instagram: no IG_TOKEN, keeping current number")
         upsert(ig.setdefault("history", []), today, {"followers": ig["followers"]})
         return False
-    q = urllib.parse.urlencode({"fields": "followers_count", "access_token": token})
-    data = get_json(f"https://graph.instagram.com/me?{q}")
-    ig["followers"] = int(data["followers_count"])
+    if token.startswith("EAA"):
+        # Token from Facebook Login: reach the IG account through its Page.
+        q = urllib.parse.urlencode({
+            "fields": "instagram_business_account{username,followers_count}",
+            "access_token": token})
+        pages = get_json(f"https://graph.facebook.com/v21.0/me/accounts?{q}", token)
+        accts = [p["instagram_business_account"] for p in pages.get("data", [])
+                 if "instagram_business_account" in p]
+        if not accts:
+            raise RuntimeError("no Instagram account linked to this token's Facebook Pages")
+        followers = accts[0]["followers_count"]
+    else:
+        q = urllib.parse.urlencode({"fields": "followers_count", "access_token": token})
+        followers = get_json(f"https://graph.instagram.com/me?{q}", token)["followers_count"]
+    ig["followers"] = int(followers)
     ig["source"] = "instagram-api"
     upsert(ig.setdefault("history", []), today, {"followers": ig["followers"]})
     print(f"Instagram: {ig['followers']} followers")
