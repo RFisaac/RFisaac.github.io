@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-22T19:27:30Z",
+  "updated": "2026-12-23T06:14:24Z",
   "goal": {
     "label": "GET BETL INTO CES 2027",
     "instagram_followers": 25000,
     "youtube_views_30d": 40000
   },
   "instagram": {
-    "followers": 1745,
+    "followers": 1747,
     "source": "instagram-api",
     "history": [
       {
@@ -20,6 +20,10 @@
       {
         "date": "2026-12-22",
         "followers": 1745
+      },
+      {
+        "date": "2026-12-23",
+        "followers": 1747
       }
     ]
   },
@@ -46,6 +50,11 @@
       },
       {
         "date": "2026-12-22",
+        "total_views": 842,
+        "views_30d": 335
+      },
+      {
+        "date": "2026-12-23",
         "total_views": 842,
         "views_30d": 335
       }
